@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Der Sandmann – Animation mit Untertiteln (E. T. A. Hoffmann)</title>
+<style>
+  :root{
+    --bg:#0e0f13;
+    --fg:#eaeaea;
+    --muted:#b8c0cc;
+    --accent:#8fd3ff;
+    --danger:#ff6b6b;
+    --gold:#ffd166;
+    --shadow:rgba(0,0,0,.5);
+  }
+  html,body{height:100%;margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Inter,Arial,sans-serif}
+  #stage{
+    position:relative;overflow:hidden;inset:0;margin:auto;height:100vh;width:100vw;
+    background: radial-gradient(1200px 600px at 50% 60%, #161821 0%, #0e0f13 70%);
+  }
+  .hud{
+    position:absolute;inset:auto 0 0 0;padding:12px 16px;background:linear-gradient(to top, rgba(0,0,0,.55), rgba(0,0,0,0));
+    display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:50
+  }
+  .btn{
+    appearance:none;border:1px solid #2b2f3a;background:#191c24;color:var(--fg);
+    padding:8px 12px;border-radius:8px;cursor:pointer;font-weight:600
+  }
+  .btn:disabled{opacity:.6;cursor:not-allowed}
+  .range{flex:1}
+  .chips{display:flex;gap:8px;align-items:center}
+  .chip{
+    padding:4px 8px;border-radius:999px;border:1px solid #2b2f3a;background:#151821;color:var(--muted);font-size:12px
+  }
+  #subtitle{
+    position:absolute;left:50%;bottom:80px;transform:translateX(-50%);
+    max-width:min(900px,88vw);text-align:center;font-size:20px;line-height:1.35;
+    padding:10px 14px;border-radius:10px;background:rgba(0,0,0,.55);backdrop-filter: blur(3px);
+    box-shadow:0 10px 30px var(--shadow);z-index:40
+  }
+  #titlecard{
+    position:absolute;inset:0;display:grid;place-items:center;z-index:60;background:radial-gradient(1000px 500px at 50% 60%, #0f1118 0%, #0b0d12 70%);
+    animation: fadeOut 2.5s ease 4s forwards;
+  }
+  #titlecard .inner{ text-align:center }
+  h1{margin:0 0 8px 0;font-size:min(5vw,46px);letter-spacing:.02em}
+  h2{margin:0;font-weight:500;color:var(--muted);font-size:min(3.5vw,20px)}
+  .credit{margin-top:14px;font-size:12px;color:#9aa4b2}
+  @keyframes fadeOut{ to{ opacity:0; visibility:hidden } }
+  @keyframes float{ from{ transform:translateY(0) } 50%{ transform:translateY(-6px) } to{ transform:translateY(0) } }
+  @keyframes pulse{ from{opacity:.85} 50%{opacity:1} to{opacity:.85} }
+  @keyframes panLeft{ from{ transform:translateX(30px); opacity:0 } to{ transform:translateX(0); opacity:1 } }
+  @keyframes panUp{ from{ transform:translateY(16px); opacity:0 } to{ transform:translateY(0); opacity:1 } }
+
+  /* Scene layers */
+  .layer{position:absolute;inset:0;pointer-events:none}
+  .stars{background:
+      radial-gradient(1px 1px at 10% 20%, #d7e3ff 50%, transparent 51%),
+      radial-gradient(1px 1px at 80% 10%, #cfe0ff 50%, transparent 51%),
+      radial-gradient(1px 1px at 30% 70%, #e8f0ff 50%, transparent 51%),
+      radial-gradient(1px 1px at 60% 40%, #fff 50%, transparent 51%),
+      radial-gradient(1px 1px at 90% 80%, #d0dcff 50%, transparent 51%);
+    opacity:.5;animation:pulse 6s ease-in-out infinite}
+  .moon{
+    position:absolute;right:8vw;top:10vh;width:80px;height:80px;border-radius:50%;
+    box-shadow:0 0 40px 10px rgba(255,255,255,.06) inset, 0 0 60px rgba(255,255,255,.15);
+    background: radial-gradient(circle at 35% 35%, #fff, #bfc7d6 55%, #8f98aa 80%, #6f788b);
+    animation:float 6s ease-in-out infinite
+  }
+  .silhouette{
+    position:absolute;bottom:0;left:0;right:0;height:36vh;
+    background: linear-gradient(to top, #0a0b0e 0, #0f1117 60%, transparent 100%);
+    filter:drop-shadow(0 -10px 40px rgba(0,0,0,.6))
+  }
+  .house{
+    position:absolute;left:10vw;bottom:2vh;width:280px;height:220px;background:#141723;border:1px solid #1b2030;border-radius:6px;
+    box-shadow:0 12px 30px rgba(0,0,0,.5)
+  }
+  .house:before{content:"";position:absolute;left:20px;right:20px;top:-30px;height:0;border-left:120px solid transparent;border-right:120px solid transparent;border-bottom:30px solid #161a2a}
+  .window{
+    position:absolute;background:#0a0d14;border:1px solid #1f2536;box-shadow:inset 0 0 25px rgba(0,0,0,.8)
+  }
+  .window.lit{ background: radial-gradient(30px 20px at 50% 50%, #ffd166 10%, #ffc14d 35%, #cc8c2d 65%, #3b2b15 100%); }
+  .window.small{ width:44px;height:44px }
+  .window.big{ width:80px;height:60px }
+  .child{
+    position:absolute;left:calc(10vw + 40px);bottom:calc(2vh + 10px);width:36px;height:64px;border-radius:8px;background:#243049;border:1px solid #2a3852;
+    box-shadow:0 6px 18px rgba(0,0,0,.5);animation:panUp .8s ease both
+  }
+  .child:before{
+    content:"";position:absolute;left:6px;top:-20px;width:24px;height:24px;border-radius:50%;background:#d9ddd8;border:1px solid #b9c0c9
+  }
+  .shadow{ position:absolute;bottom:0;left:calc(10vw + 26px);width:70px;height:16px;background: radial-gradient(50% 60% at 50% 50%, rgba(0,0,0,.6), transparent);filter:blur(2px) }
+
+  /* Automaton silhouette (Olimpia) */
+  .automaton{
+    position:absolute;right:12vw;bottom:8vh;width:110px;height:180px;border-radius:14px;background:#1a1f2c;border:1px solid #242c3f;animation:panLeft .8s ease both;
+  }
+  .automaton:before{content:"";position:absolute;left:36px;top:-28px;width:36px;height:36px;border-radius:50%;background:#cdd5e6;border:1px solid #aeb7c8}
+  .automaton .eyes{
+    position:absolute;left:50%;top:10px;transform:translateX(-50%);display:flex;gap:10px
+  }
+  .automaton .eyes span{
+    display:block;width:10px;height:10px;border-radius:50%;background:radial-gradient(circle at 40% 40%, #fff, #ffd166 60%, #aa7c22);box-shadow:0 0 10px #ffd166;
+    animation:pulse 2s ease-in-out infinite
+  }
+  .automaton .arm{
+    position:absolute;width:10px;height:70px;background:#242b3c;border:1px solid #2e3850;border-radius:8px;transform-origin:top center;top:40px
+  }
+  .automaton .arm.left{left:-6px;transform:rotate(10deg)}
+  .automaton .arm.right{right:-6px;transform:rotate(-8deg)}
+
+  /* Coppelius/Coppola figure */
+  .figure{
+    position:absolute;left:-120px;bottom:6vh;width:120px;height:220px;background:#0d0f14;border:1px solid #171a22;border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.6)
+  }
+  .figure .hat{position:absolute;top:-30px;left:18px;width:84px;height:30px;background:#131722;border-radius:6px 6px 0 0;border:1px solid #1b2130}
+  .figure .face{position:absolute;top:-10px;left:32px;width:56px;height:56px;border-radius:50%;background:#cfd6e7;border:1px solid #aeb8cc}
+  .figure .eye{position:absolute;top:14px;width:10px;height:10px;border-radius:50%;background:#222}
+  .figure .eye.left{left:12px}
+  .figure .eye.right{right:12px}
+  .figure .coat{position:absolute;bottom:0;left:6px;right:6px;top:40px;background:linear-gradient(#141a28,#0e121c)}
+  .figure.move{animation: figureIn 3s ease forwards}
+  @keyframes figureIn{0%{left:-140px;opacity:0} 60%{left:6vw;opacity:.9} 100%{left:12vw;opacity:1}}
+  .barometer{
+    position:absolute;left:calc(12vw + 120px);bottom:10vh;width:22px;height:90px;background:linear-gradient(#8c8f99,#4a5060);border-radius:10px;border:1px solid #232a3b;box-shadow:0 8px 20px rgba(0,0,0,.4)
+  }
+
+  /* Tower */
+  .tower{
+    position:absolute;right:8vw;bottom:0;width:120px;height:60vh;background:linear-gradient(#1b2233,#121827);border:1px solid #232c41;border-radius:8px 8px 0 0;box-shadow: -10px 0 30px rgba(0,0,0,.4)
+  }
+  .tower:before{content:"";position:absolute;top:-24px;left:20px;right:20px;height:24px;background:#1a2030;border-radius:8px 8px 0 0;border:1px solid #232a3c}
+  .tower .ledge{position:absolute;top:30%;left:-10px;width:140px;height:10px;background:#09101b;border:1px solid #151c2b}
+
+  /* Scene visibility + transitions */
+  .hidden{display:none}
+  .fade-in{animation:fadeVis .8s ease both}
+  .fade-out{animation:fadeHide .6s ease both}
+  @keyframes fadeVis{from{opacity:0}to{opacity:1}}
+  @keyframes fadeHide{to{opacity:0}}
+
+  /* Progress */
+  #progress{flex:1}
+  #time{font-variant-numeric:tabular-nums;font-size:12px;color:var(--muted)}
+
+  /* Accessibility helpers */
+  .sr-only{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden}
+</style>
+</head>
+<body>
+<div id="stage" role="application" aria-label="Animation: Der Sandmann, E. T. A. Hoffmann">
+  <!-- Title card -->
+  <div id="titlecard" aria-hidden="true">
+    <div class="inner">
+      <h1>Der Sandmann</h1>
+      <h2>nach E. T. A. Hoffmann (1816)</h2>
+      <div class="credit">Animierte Nacherzählung &middot; Untertitel enthalten</div>
+    </div>
+  </div>
+
+  <!-- Parallax ambience -->
+  <div class="layer stars"></div>
+  <div class="moon"></div>
+  <div class="silhouette"></div>
+
+  <!-- Reusable props -->
+  <div id="house" class="house hidden">
+    <div class="window big" style="left:30px;top:30px"></div>
+    <div class="window small" style="right:30px;top:30px"></div>
+    <div class="window small" style="left:30px;bottom:30px"></div>
+    <div class="window small" style="right:30px;bottom:30px"></div>
+  </div>
+  <div id="child" class="child hidden"></div>
+  <div id="shadow" class="shadow hidden"></div>
+
+  <div id="automaton" class="automaton hidden" aria-label="Olimpia, Automat">
+    <div class="eyes"><span></span><span></span></div>
+    <div class="arm left"></div>
+    <div class="arm right"></div>
+  </div>
+
+  <div id="figure" class="figure hidden" aria-label="Coppelius/Coppola">
+    <div class="hat"></div><div class="face"></div><div class="eye left"></div><div class="eye right"></div><div class="coat"></div>
+  </div>
+  <div id="barometer" class="barometer hidden" aria-label="Barometer-Verkäufer"></div>
+
+  <div id="tower" class="tower hidden" aria-label="Rathausturm">
+    <div class="ledge"></div>
+  </div>
+
+  <!-- Subtitles -->
+  <div id="subtitle" aria-live="polite">Lade…</div>
+
+  <!-- HUD -->
+  <div class="hud">
+    <button id="play" class="btn">⏸︎ Pause</button>
+    <input id="progress" class="range" type="range" min="0" max="1000" value="0" step="1" aria-label="Fortschritt"/>
+    <span id="time">00:00 / 00:00</span>
+    <div class="chips">
+      <span class="chip">Untertitel: AN</span>
+      <button id="cc" class="btn">CC umschalten</button>
+      <button id="restart" class="btn">↺ Neu</button>
+    </div>
+  </div>
+
+  <div class="sr-only" id="narration">
+    Diese Animation ist stumm. Untertitel fassen die Handlung zusammen.
+  </div>
+</div>
+
+<script>
+/*
+  Der Sandmann – strukturierte Szenen.
+  Jede Szene hat:
+    - t: Dauer in Sekunden
+    - text: Untertitel (wird vollständig angezeigt, leichte Typewriter-Illusion)
+    - enter(): Elemente einblenden/positionieren
+    - exit(): bereinigen/ausblenden
+*/
+const E = sel => document.querySelector(sel);
+const stage = E('#stage');
+const subtitle = E('#subtitle');
+const playBtn = E('#play');
+const restartBtn = E('#restart');
+const ccBtn = E('#cc');
+const progress = E('#progress');
+const timeLbl = E('#time');
+
+const house = E('#house');
+const child = E('#child');
+const shad = E('#shadow');
+const automaton = E('#automaton');
+const figure = E('#figure');
+const barometer = E('#barometer');
+const tower = E('#tower');
+
+let showCC = true;
+
+const formatTime = s=>{
+  const mm = Math.floor(s/60).toString().padStart(2,'0');
+  const ss = Math.floor(s%60).toString().padStart(2,'0');
+  return `${mm}:${ss}`;
+};
+
+const scenes = [
+  {
+    t: 8,
+    text: "Nathanael erinnert sich: Als Kind fürchtete er den „Sandmann“. Der Vater empfing abends den düsteren Advokaten Coppelius – und Unheil lag in der Luft.",
+    enter(){
+      E('#titlecard').style.display='none';
+      house.classList.remove('hidden');
+      child.classList.remove('hidden');
+      shad.classList.remove('hidden');
+      // Nachtfenster flackern
+      setTimeout(()=>house.querySelectorAll('.window').forEach((w,i)=>{ w.classList.add('lit'); if(i%2){ setTimeout(()=>w.classList.remove('lit'), 1600) }}),400);
+    },
+    exit(){
+      house.classList.add('hidden'); child.classList.add('hidden'); shad.classList.add('hidden');
+      house.querySelectorAll('.window').forEach(w=>w.classList.remove('lit'));
+    }
+  },
+  {
+    t: 9,
+    text: "Eines Nachts spähte Nathanael heimlich: Coppelius erschien. In der Alchimistenstube erlosch das Licht; schreckliche Worte, der Geruch von Rauch und Metall. Nathanael wurde entdeckt – Coppelius drohte ihm die Augen zu nehmen.",
+    enter(){
+      house.classList.remove('hidden');
+      house.querySelectorAll('.window').forEach(w=>w.classList.remove('lit'));
+      figure.classList.remove('hidden');
+      figure.classList.add('move');
+      setTimeout(()=>house.querySelector('.big').classList.add('lit'), 1200);
+    },
+    exit(){
+      figure.classList.add('hidden'); figure.classList.remove('move');
+      house.classList.add('hidden');
+    }
+  },
+  {
+    t: 7,
+    text: "Kurz darauf starb der Vater bei einem mysteriösen Experiment. Das Kindheitsgrauen verband sich für Nathanael mit Coppelius – dem Unheilsboten.",
+    enter(){
+      house.classList.remove('hidden');
+      house.querySelectorAll('.window').forEach(w=>w.classList.remove('lit'));
+      // ‚Explosion‘ als kurzes Aufleuchten
+      setTimeout(()=>{
+        house.querySelectorAll('.window').forEach(w=>w.classList.add('lit'));
+        stage.style.boxShadow='inset 0 0 200px 40px rgba(255,120,80,.15)';
+        setTimeout(()=>{
+          house.querySelectorAll('.window').forEach(w=>w.classList.remove('lit'));
+          stage.style.boxShadow='none';
+        }, 800);
+      }, 1200);
+    },
+    exit(){ house.classList.add('hidden'); }
+  },
+  {
+    t: 8,
+    text: "Jahre später: In der Studienstadt erscheint der Händler Coppola („Sköpfe, feine Sköpfe! Barometer!“). Nathanael glaubt in ihm Coppelius zu erkennen.",
+    enter(){
+      figure.classList.remove('hidden');
+      figure.classList.add('move');
+      barometer.classList.remove('hidden');
+    },
+    exit(){
+      figure.classList.add('hidden'); figure.classList.remove('move'); barometer.classList.add('hidden');
+    }
+  },
+  {
+    t: 10,
+    text: "Coppola verkauft Nathanael ein Perspektiv. Durch das Glas erblickt er in Spalanzanis Haus die stille Olimpia – und verfällt ihr mit dämonischer Fixierung.",
+    enter(){
+      automaton.classList.remove('hidden');
+      automaton.style.filter='none';
+      // leichte „Zoom“-Illusion
+      automaton.animate([{transform:'translateX(0) scale(1)'},{transform:'translateX(-6px) scale(1.06)'}],{duration:3000,fill:'forwards',easing:'ease-in-out'});
+    },
+    exit(){
+      automaton.classList.add('hidden');
+    }
+  },
+  {
+    t: 10,
+    text: "Bälle und Soireen: Olimpia spricht nur einsilbig. Die Gesellschaft findet sie leer, doch Nathanael hört darin tiefe Seele. Er steigert sich in schwärmerische Liebe.",
+    enter(){
+      automaton.classList.remove('hidden');
+      // Augen leuchten stärker
+      automaton.querySelectorAll('.eyes span').forEach(s=>s.style.boxShadow='0 0 16px #ffd166');
+      // ‚Tanz‘
+      const left = automaton.querySelector('.arm.left');
+      const right = automaton.querySelector('.arm.right');
+      left.animate([{transform:'rotate(10deg)'},{transform:'rotate(30deg)'},{transform:'rotate(10deg)'}],{duration:2600,iterations:Infinity});
+      right.animate([{transform:'rotate(-8deg)'},{transform:'rotate(-28deg)'},{transform:'rotate(-8deg)'}],{duration:2400,iterations:Infinity});
+    },
+    exit(){ automaton.classList.add('hidden'); }
+  },
+  {
+    t: 12,
+    text: "Enthüllung: Streit zwischen Spalanzani und Coppola. Olimpia wird zerrissen – Zahnräder fliegen, und es zeigt sich: Sie war ein Automat. Nathanael stürzt in Wahn.",
+    enter(){
+      // ‚Zerreißen‘: Augen erlöschen, Arme fallen
+      automaton.classList.remove('hidden');
+      automaton.querySelectorAll('.eyes span').forEach(s=>{ s.style.boxShadow='none'; s.style.opacity=.2; });
+      setTimeout(()=>{
+        automaton.animate([{transform:'translateX(0) rotate(0deg)'},{transform:'translateX(-20px) rotate(-8deg)'}],{duration:1200,fill:'forwards'});
+      },1200);
+      // Funken-Effekt
+      for(let i=0;i<30;i++){
+        const p=document.createElement('div');
+        p.style.position='absolute';
+        p.style.width='2px'; p.style.height='2px';
+        p.style.background=i%5? '#ffd166':'#ff6b6b';
+        p.style.left=(window.innerWidth*0.75 + (Math.random()*60-30))+'px';
+        p.style.top=(window.innerHeight*0.55 + (Math.random()*40-20))+'px';
+        p.style.opacity=.9; p.style.boxShadow='0 0 8px rgba(255,200,80,.8)';
+        stage.appendChild(p);
+        const dx=(Math.random()*2-1)*120, dy=(Math.random()*-1)*160-40;
+        p.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${dx}px,${dy}px)`,opacity:0}],{duration:1200+Math.random()*1200,easing:'ease-out',fill:'forwards'}).onfinish=()=>p.remove();
+      }
+    },
+    exit(){ automaton.classList.add('hidden'); }
+  },
+  {
+    t: 10,
+    text: "Clara und Lothar hatten Nathanael gewarnt: Vernunft gegen Schwarze Romantik. Nathanael ringt, wirkt klarer – eine Weile scheint Heilung möglich.",
+    enter(){
+      // Beruhigende Szene: Mond heller
+      const m = document.querySelector('.moon');
+      m.animate([{filter:'brightness(100%)'},{filter:'brightness(130%)'}],{duration:4000,fill:'forwards'});
+    },
+    exit(){ /* no-op */ }
+  },
+  {
+    t: 12,
+    text: "Auf dem Rathausturm: Durch das verhängnisvolle Perspektiv erblickt Nathanael vermeintlich die dämonische Fratze. Er verfällt erneut dem Wahnsinn, greift nach Clara – Lothar rettet sie.",
+    enter(){
+      tower.classList.remove('hidden');
+      // Kamera-Schwenk nach rechts
+      stage.animate([{transform:'translateX(0)'},{transform:'translateX(-1.5vw)'}],{duration:3000,fill:'forwards'});
+    },
+    exit(){ /* keep tower for last scene */ }
+  },
+  {
+    t: 8,
+    text: "Unten erscheint der Figur nach Coppelius – „Sköpfe!“ Ein letzter Blick: Nathanael stürzt vom Turm in den Tod. Coppelius verschwindet; das Grauen bleibt unfaßlich.",
+    enter(){
+      figure.classList.remove('hidden'); figure.style.left='12vw';
+      // Fall-Animation (symbolisch)
+      const dot = document.createElement('div');
+      dot.style.position='absolute'; dot.style.width='8px'; dot.style.height='8px'; dot.style.borderRadius='50%';
+      dot.style.background='linear-gradient(#ff9b9b,#ff6b6b)';
+      dot.style.right='calc(8vw + 56px)'; dot.style.top='22vh'; dot.style.zIndex=55;
+      stage.appendChild(dot);
+      dot.animate([{transform:'translateY(0)',offset:0},{transform:'translateY(50vh)',offset:1}],{duration:2600,easing:'cubic-bezier(.2,.8,.1,1)'}).onfinish=()=>dot.remove();
+    },
+    exit(){
+      figure.classList.add('hidden'); tower.classList.add('hidden');
+    }
+  },
+  {
+    t: 6,
+    text: "Nachklang: „Der Sandmann“ – eine Studie über Wahrnehmung, Projektion und Wahnsinn. Wo endet das Übernatürliche, wo beginnt das Krankhafte?",
+    enter(){
+      // Dunkelblende
+      stage.animate([{filter:'none'},{filter:'brightness(60%) blur(1px)'}],{duration:1800,fill:'forwards'});
+    },
+    exit(){}
+  }
+];
+
+// Build timeline
+const total = scenes.reduce((a,s)=>a+s.t,0);
+let curIndex = 0;
+let tInScene = 0;
+let playing = true;
+let raf = null;
+let startedAt = null;
+let accPaused = 0;
+let lastTs = 0;
+
+const updateSubtitle = (txt, progress01)=>{
+  if(!showCC){ subtitle.style.opacity = 0; return; }
+  subtitle.style.opacity = 1;
+  subtitle.textContent = txt;
+  // leichte Schreibmaschinen-Illusion
+  const len = Math.max(8, Math.floor(txt.length * Math.min(1, progress01+0.15)));
+  subtitle.textContent = txt.slice(0,len);
+};
+
+const enterScene = (i)=>{
+  const s = scenes[i];
+  s.enter && s.enter();
+  subtitle.classList.add('fade-in');
+  setTimeout(()=>subtitle.classList.remove('fade-in'), 400);
+};
+
+const exitScene = (i)=>{
+  const s = scenes[i];
+  subtitle.classList.add('fade-out');
+  setTimeout(()=>subtitle.classList.remove('fade-out'), 300);
+  s.exit && s.exit();
+};
+
+const goto = (absTime)=>{
+  // compute scene by time
+  let t=0, idx=0;
+  for(let i=0;i<scenes.length;i++){
+    if(absTime < t + scenes[i].t){ idx=i; break; }
+    t += scenes[i].t;
+  }
+  if(idx!==curIndex){
+    exitScene(curIndex);
+    curIndex=idx;
+    enterScene(curIndex);
+  }
+  tInScene = absTime - scenes.slice(0,curIndex).reduce((a,s)=>a+s.t,0);
+  const s = scenes[curIndex];
+  updateSubtitle(s.text, tInScene / s.t);
+  // UI
+  progress.value = Math.floor(absTime/total * 1000);
+  timeLbl.textContent = `${formatTime(absTime)} / ${formatTime(total)}`;
+};
+
+const loop = (ts)=>{
+  if(!startedAt){ startedAt = ts; lastTs = ts; enterScene(0); }
+  if(!playing){ accPaused += ts - lastTs; lastTs = ts; raf = requestAnimationFrame(loop); return; }
+  const elapsed = (ts - startedAt - accPaused)/1000;
+  lastTs = ts;
+
+  let absTime = Math.min(elapsed, total);
+  goto(absTime);
+
+  // Szenenwechsel
+  if(tInScene >= scenes[curIndex].t - 0.01){
+    exitScene(curIndex);
+    curIndex++;
+    if(curIndex < scenes.length){
+      enterScene(curIndex);
+    }
+  }
+  // Ende
+  if(absTime >= total){
+    cancelAnimationFrame(raf);
+    playBtn.textContent = '▶︎ Abspielen';
+    playing = false;
+    return;
+  }
+  raf = requestAnimationFrame(loop);
+};
+
+// Controls
+playBtn.addEventListener('click', ()=>{
+  playing = !playing;
+  playBtn.textContent = playing ? '⏸︎ Pause' : '▶︎ Abspielen';
+});
+restartBtn.addEventListener('click', ()=>{
+  cancelAnimationFrame(raf);
+  // Reset visuals
+  [house,child,shad,automaton,figure,barometer,tower].forEach(el=>el.classList.add('hidden'));
+  document.querySelectorAll('.window').forEach(w=>w.classList.remove('lit'));
+  stage.style.filter='none'; stage.style.boxShadow='none';
+  curIndex=0; tInScene=0; startedAt=null; accPaused=0; lastTs=0; playing=true;
+  progress.value=0; subtitle.textContent=''; playBtn.textContent='⏸︎ Pause';
+  raf = requestAnimationFrame(loop);
+});
+ccBtn.addEventListener('click', ()=>{
+  showCC = !showCC;
+  subtitle.style.opacity = showCC ? 1 : 0;
+  ccBtn.textContent = showCC ? 'CC ausschalten' : 'CC einschalten';
+});
+
+// Seek
+progress.addEventListener('input', (e)=>{
+  const abs = (e.target.value/1000)*total;
+  // temporal seek without restarting loop clock: we fake a new start time
+  const now = performance.now();
+  startedAt = now - abs*1000 + accPaused;
+  goto(abs);
+});
+
+// Init HUD time
+timeLbl.textContent = `00:00 / ${formatTime(total)}`;
+// Start
+raf = requestAnimationFrame(loop);
+
+// Accessibility: Space toggles play
+window.addEventListener('keydown', (e)=>{
+  if(e.code==='Space'){ e.preventDefault(); playBtn.click(); }
+});
+</script>
+</body>
+</html>
